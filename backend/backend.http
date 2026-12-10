@@ -1,6 +1,34 @@
 @backend_HostAddress = http://localhost:5041
 
-GET {{backend_HostAddress}}/weatherforecast/
+### Retrieve all notes
+GET {{backend_HostAddress}}/api/notes
 Accept: application/json
+
+###
+
+### Create a new note
+POST {{backend_HostAddress}}/api/notes
+Content-Type: application/json
+
+{
+    "title": "Grocery List",
+    "content": "Buy milk and eggs."
+}
+
+###
+
+### Update an existing note
+PUT {{backend_HostAddress}}/api/notes/1
+Content-Type: application/json
+
+{
+    "title": "Grocery List",
+    "content": "Buy milk, eggs, and bread."
+}
+
+###
+
+### Delete an existing note
+DELETE {{backend_HostAddress}}/api/notes/1
 
 ###
