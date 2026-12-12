@@ -41,7 +41,8 @@ function Dashboard() {
                 editingId !== null ? `/api/notes/${editingId}` : '/api/notes', {
                 method: editingId !== null ? 'PUT' : 'POST',
                 headers: {
-                    'Content-Type': 'application/json'
+                    'Content-Type': 'application/json',
+                    'X-CSRF-Protection': '1'
                 },
                 body: JSON.stringify({ title, content })
             });
@@ -70,7 +71,10 @@ const deleteNote = async (id) => {
 
     try {
         const response = await fetch(`/api/notes/${id}`, {
-            method: 'DELETE'
+            method: 'DELETE',
+            headers: {
+                'X-CSRF-Protection': '1'
+            }
         });
 
         if (!response.ok) {
@@ -91,6 +95,25 @@ const deleteNote = async (id) => {
         setError('Unable to delete note.');
     }
 };
+    // Log out the current user
+    const handleLogout = async () => {
+        try {
+            const response = await fetch('/api/auth/logout', {
+                method: 'POST',
+                headers: {
+                    'X-CSRF-Protection': '1'
+                }
+            });
+
+            if (!response.ok) {
+                throw new Error('Unable to log out');
+            }
+
+            window.location.hash = '#login';
+        } catch {
+            setError('Unable to log out.');
+        }
+    };
     // Load notes when the dashboard opens
     useEffect(() => {
         fetchNotes();
@@ -102,9 +125,12 @@ const deleteNote = async (id) => {
             <nav className="navbar bg-white border-bottom px-4">
                 <span className="navbar-brand">MyNotesApp</span>
 
-                <a href="#login" className="btn btn-outline-secondary">
+                <button
+                    className="btn btn-outline-secondary"
+                    onClick={handleLogout}
+                >
                     Logout
-                </a>
+                </button>
             </nav>
 
             {/* Main notes section */}

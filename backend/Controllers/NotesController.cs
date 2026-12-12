@@ -1,79 +1,109 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using System.Security.Claims;
 using backend.Data;
 using backend.Models;
 
 namespace backend.Controllers;
 
-// Handles requests for notes
 [ApiController]
+[Authorize]
 [Route("api/notes")]
 public class NotesController : ControllerBase
 {
     private readonly AppDbContext _context;
 
-    // Connect to the database context
     public NotesController(AppDbContext context)
     {
         _context = context;
     }
 
-    // Retrieve all saved notes
+    // Retrieve the logged-in user's ID
+    private int GetUserId()
+    {
+        return int.Parse(
+            User.FindFirstValue(ClaimTypes.NameIdentifier)!
+        );
+    }
+
+    // Retrieve only the user's own notes
     [HttpGet]
-    public List<Note> GetNotes()
+    public IActionResult GetNotes()
     {
-        return _context.Notes.ToList();
+        int userId = GetUserId();
+
+        var notes = _context.Notes
+            .Where(n => n.UserId == userId)
+            .ToList();
+
+        return Ok(notes);
     }
 
-    // Create and save a new note
+    // Create a note belonging to the logged-in user
     [HttpPost]
-    public Note CreateNote(Note note)
+    public IActionResult CreateNote(NoteRequest request)
     {
-        _context.Notes.Add(note);
-        _context.SaveChanges();
-
-        return note;
-    }
-
-    // Update an existing note
-    [HttpPut("{id}")]
-    public IActionResult UpdateNote(int id, Note updatedNote)
-    {
-        // Find the note by its ID
-        var note = _context.Notes.Find(id);
-
-        // Check if the note exists
-        if (note == null)
+        var note = new Note
         {
-            return NotFound();
-        }
+            Title = request.Title,
+            Content = request.Content,
+            UserId = GetUserId()
+        };
 
-        // Update the note
-        note.Title = updatedNote.Title;
-        note.Content = updatedNote.Content;
-
-        // Save changes to the database
+        _context.Notes.Add(note);
         _context.SaveChanges();
 
         return Ok(note);
     }
 
-    // Delete an existing note
-    [HttpDelete("{id}")]
-    public IActionResult DeleteNote(int id)
+    // Update only a note owned by the logged-in user
+    [HttpPut("{id}")]
+    public IActionResult UpdateNote(int id, NoteRequest request)
     {
-        // Find the note by its ID
-        var note = _context.Notes.Find(id);
+        int userId = GetUserId();
 
-        // Check if the note exists
+        var note = _context.Notes.FirstOrDefault(
+            n => n.Id == id && n.UserId == userId
+        );
+
         if (note == null)
         {
             return NotFound();
         }
 
-        // Remove the note from the database
+        note.Title = request.Title;
+        note.Content = request.Content;
+
+        _context.SaveChanges();
+
+        return Ok(note);
+    }
+
+    // Delete only a note owned by the logged-in user
+    [HttpDelete("{id}")]
+    public IActionResult DeleteNote(int id)
+    {
+        int userId = GetUserId();
+
+        var note = _context.Notes.FirstOrDefault(
+            n => n.Id == id && n.UserId == userId
+        );
+
+        if (note == null)
+        {
+            return NotFound();
+        }
+
         _context.Notes.Remove(note);
         _context.SaveChanges();
 
         return NoContent();
     }
+}
+
+// Information submitted when creating or editing a note
+public class NoteRequest
+{
+    public string Title { get; set; } = "";
+    public string Content { get; set; } = "";
 }
