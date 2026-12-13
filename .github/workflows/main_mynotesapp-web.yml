@@ -1,0 +1,74 @@
+name: Build and deploy MyNotesApp to Azure
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Set up Node.js for React
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      # Build the React frontend
+      - name: Build React frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+      # Copy React into the C# backend
+      - name: Copy frontend to backend
+        run: |
+          New-Item -ItemType Directory -Force backend/wwwroot
+          Copy-Item -Path frontend/dist/* -Destination backend/wwwroot -Recurse -Force
+
+      # Set up .NET
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.x'
+
+      # Build the backend
+      - name: Build backend
+        run: dotnet build backend/backend.csproj --configuration Release
+
+      # Publish the complete application
+      - name: Publish application
+        run: dotnet publish backend/backend.csproj -c Release -o "${{env.DOTNET_ROOT}}/myapp"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: .net-app
+          path: ${{env.DOTNET_ROOT}}/myapp
+
+  deploy:
+    runs-on: windows-latest
+    needs: build
+
+    steps:
+      - name: Download artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: .net-app
+
+      - name: Deploy to Azure Web App
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: 'mynotesapp-web'
+          slot-name: 'Production'
+          package: .
+          publish-profile: ${{ secrets.AZUREAPPSERVICE_PUBLISHPROFILE_189202D850C44C75B31BC8216BEEAEC1 }}
