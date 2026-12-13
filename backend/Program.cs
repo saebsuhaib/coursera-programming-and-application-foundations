@@ -95,8 +95,15 @@ app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
+// Serve the React frontend
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
 // Map the API endpoints
 app.MapControllers();
+
+// Serve the React application
+app.MapFallbackToFile("index.html");
 
 // Start the server
 app.Run();
